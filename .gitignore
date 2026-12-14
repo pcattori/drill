@@ -3,3 +3,4 @@ node_modules/
 .vite/
 .vite-plus/
 dist/
+/drill.tgz
