@@ -7,8 +7,15 @@ export default defineConfig({
       typeCheck: true,
     },
   },
+  pack: {
+    entry: { index: "src/core/index.ts", cli: "src/cli.ts" },
+    tsconfig: "tsconfig.build.json",
+    dts: true,
+  },
   run: {
     tasks: {
+      build: { command: "vp pack" },
+      check: { command: "vp check" },
       demo: { command: "node examples/demo.ts", cache: false },
     },
   },

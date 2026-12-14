@@ -3,28 +3,17 @@
 Drill runs TypeScript workflows for agent skills. Write the procedure in code,
 ask for judgment when you need it, and resume with the answers.
 
-## Try it
+## Install
 
-From this checkout with Node 26, install the runner's dependencies once. The
-alias makes `drill` available in this shell without a global install.
-
-```sh
-npx -y pnpm@12.29.0 install --frozen-lockfile
-alias drill="$PWD/src/cli.ts"
-drill run examples/title.ts '"Reject expired invitations"'
-```
-
-Drill prints `waiting`, a run directory, and a request named `title`. Substitute
-the printed `run` path for `RUN`:
+**Alpha:** [pkg.pr.new](https://pkg.pr.new) previews include both the `drill`
+CLI and the `@drill/core` library. Use Node.js 22.19+ (22.x) or 24+.
 
 ```sh
-echo '{"title":"Reject expired invitations"}' | drill resume RUN
+pnpm add -D https://pkg.pr.new/pcattori/drill/@drill/core@main
 ```
 
-The response is `done` with the title as its `result`. No model is built in.
-The caller answers `agent` requests, delegates `subagent` requests, and asks the
-user for `human` answers. Send any subset of answers, keyed by request key.
-An invalid answer appears in `rejected` and the question stays open.
+Replace `main` with a PR number to try a change or a full commit SHA to pin a
+preview. Drill isn't published to the npm registry yet.
 
 ## Write a drill
 
@@ -47,9 +36,27 @@ export default Effect.fn("title")(function* (input: unknown) {
 ```
 
 The CLI supplies `@drill/core`, `effect` v4 and `@effect/platform-node` at
-runtime, even outside this checkout. Use Node-compatible TypeScript and explicit
-extensions for relative imports. Other dependencies and editor type resolution
-belong to the authoring project. Only run trusted scripts and journals.
+runtime. For editor types, install the packages you import alongside Drill
+(`pnpm add -D effect@4.2.1` for this example). Use Node-compatible TypeScript
+and explicit extensions for relative imports. Only run trusted scripts and journals.
+
+## Run and resume
+
+```sh
+pnpm exec drill run scripts/title.ts '"Reject expired invitations"'
+```
+
+Drill prints `waiting`, a run directory, and a request named `title`. Substitute
+the printed `run` path for `RUN`:
+
+```sh
+echo '{"title":"Reject expired invitations"}' | pnpm exec drill resume RUN
+```
+
+The response is `done` with the title as its `result`. No model is built in.
+The caller answers `agent` requests, delegates `subagent` requests, and asks the
+user for `human` answers. Send any subset of answers, keyed by request key.
+An invalid answer appears in `rejected` and the question stays open.
 
 ## Compose drills
 
@@ -71,12 +78,30 @@ action but before its checkpoint can repeat the action. Make writes idempotent.
 
 ## Develop
 
+From this checkout with Node 26:
+
 ```sh
-npx vp run demo
-npx vp check
+pnpm install --frozen-lockfile
+pnpm exec vp run check
+pnpm exec vp run demo
+pnpm exec vp run build
+pnpm pack --out drill.tgz
+node test/smoke.ts drill.tgz
 ```
 
 The [demo](examples/demo.ts) drives [ship](examples/ship/ship.ts) in a temporary
 Git repository. It rejects a malformed title and two bad fixes, then verifies a
 real commit. Opening a PR is stubbed. The optional `test` input runs a shell
 command in the target repository.
+
+Run `./src/cli.ts run examples/title.ts '"Reject expired invitations"'` to try
+the source without building. Use `pnpm pack` to package Drill: it switches
+`@drill/core` from the TypeScript source to the compiled library in `dist/`.
+
+For each pull request and push to `main`, CI checks the code, runs the demo,
+and tests a clean install on Node.js 22.19, 24 and 26. Once all checks pass,
+CI publishes a pkg.pr.new preview with the commit SHA in its version.
+
+## License
+
+[MIT](LICENSE)

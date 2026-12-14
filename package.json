@@ -1,19 +1,30 @@
 {
   "name": "@drill/core",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-alpha.0",
   "description": "Composable TypeScript workflows for agent skills",
-  "bin": {
-    "drill": "./src/cli.ts"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pcattori/drill.git"
   },
+  "bin": {
+    "drill": "dist/cli.mjs"
+  },
+  "files": [
+    "dist"
+  ],
   "type": "module",
   "exports": "./src/core/index.ts",
+  "publishConfig": {
+    "exports": "./dist/index.mjs"
+  },
   "dependencies": {
     "@effect/platform-node": "4.2.1",
     "effect": "4.2.1"
   },
   "devDependencies": {
     "@types/node": "^26",
+    "pkg-pr-new": "0.0.95",
     "typescript": "7.0.2",
     "vite-plus": "1.10.0"
   },
@@ -22,6 +33,9 @@
       "name": "node",
       "version": "26"
     }
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
   },
   "packageManager": "pnpm@12.29.0"
 }
