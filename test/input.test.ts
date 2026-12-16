@@ -85,13 +85,7 @@ describe("input validation", () => {
     await expect(resumeRun(path)).rejects.toThrow(`Invalid input for ${fixture("greet")}`);
   });
 
-  test("a workflow without a schema receives raw input", async () => {
-    const input = { anything: ["goes", 1, null] };
-    const outcome = await run("untyped", input);
-    expect(outcome).toMatchObject({ status: "done", result: input });
-  });
-
-  test.fails("run rejects a default export not made with workflow", async () => {
+  test("run rejects a default export not made with workflow", async () => {
     await expect(run("untyped", {})).rejects.toThrow(
       `Expected the default export of ${fixture("untyped")} to be made with \`workflow`,
     );

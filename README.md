@@ -43,9 +43,6 @@ export default workflow({
   `Schema.toCodecJson` before any work starts. Missing, invalid or extra
   properties fail with an error that names the workflow file. A failed `run`
   doesn't create a run directory.
-- **Plain functions:** any default export from JSON input to an Effect, such as
-  `Effect.fn("title")(function* (input: unknown) { ... })`, still works. Drill
-  passes its input through unvalidated.
 
 Input defaults to `{}` when `drill run` gets none.
 
