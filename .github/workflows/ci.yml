@@ -28,6 +28,7 @@ jobs:
           runtime: node@${{ matrix.node }}
           require-lockfile: true
       - run: pnpm exec vp run check
+      - run: pnpm exec vp run test
       - run: pnpm exec vp run demo
       - run: pnpm exec vp run build
       - run: pnpm pack --out drill.tgz

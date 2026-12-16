@@ -16,6 +16,7 @@ export default defineConfig({
     tasks: {
       build: { command: "vp pack" },
       check: { command: "vp check" },
+      test: { command: "vp test run" },
       demo: { command: "node examples/demo.ts", cache: false },
     },
   },
