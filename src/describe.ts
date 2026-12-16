@@ -16,7 +16,7 @@ export function describe(name: string, input: Schema.Top) {
  */
 export function render({ name, input: { $defs, ...input } }: Description) {
   const declarations = [["Input", input] as const, ...Object.entries($defs)].map(
-    ([name, schema]) => `${comment(schema, "")}type ${name} = ${type(schema, "")}`,
+    ([name, schema]) => `${comment(schema, "")}type ${name} =${follow(type(schema, ""))}`,
   );
   return [`// ${name}`, ...declarations].join("\n\n");
 }
@@ -37,6 +37,30 @@ const json = (value: unknown) => JSON.stringify(value);
 const union = (members: string[]) =>
   [...new Set(members)].sort((a, b) => +a.includes("\n") - +b.includes("\n")).join(" | ");
 
+// A union with a described member puts each member on its own line, below its
+// description. A `$ref` member's description already sits above its definition.
+function described(members: JsonSchema.JsonSchema[], indent: string) {
+  const inner = `${indent}  `;
+  return members
+    .map((member) => {
+      const note = hasDescription(member) ? comment(member, inner) : "";
+      return `\n${note}${inner}| ${group(type(member, `${inner}  `), `${inner}  `, false)}`;
+    })
+    .join("");
+}
+
+const hasDescription = (schema: JsonSchema.JsonSchema) =>
+  typeof schema.$ref !== "string" && typeof schema.description === "string";
+
+// A described union starts on the next line; any other type follows a space.
+const follow = (text: string) => (text.startsWith("\n") ? text : ` ${text}`);
+
+// Parenthesizes a type inside an array, tuple, or union, closing a described union on its own line.
+const group = (text: string, indent: string, union: boolean) => {
+  if (text.startsWith("\n")) return `(${text}\n${indent})`;
+  return union ? `(${text})` : text;
+};
+
 const isUnion = (schema: JsonSchema.JsonSchema) =>
   [schema.anyOf, schema.oneOf, schema.enum, schema.type].some((value) => list(value).length > 1);
 
@@ -47,7 +71,9 @@ function type(schema: JsonSchema.JsonSchema, indent: string): string {
   if ("const" in schema) return json(schema.const);
   if (schema.enum !== undefined) return union(list(schema.enum).map(json));
   const members = schemas(schema.anyOf ?? schema.oneOf);
-  if (members.length) return union(members.map((member) => type(member, indent)));
+  if (members.some(hasDescription)) return described(members, indent);
+  if (members.length)
+    return union(members.map((member) => group(type(member, indent), indent, false)));
   const types = list([schema.type ?? []].flat()) as string[];
   if (!types.length) return schema.properties === undefined ? "unknown" : object(schema, indent);
   return union(
@@ -66,9 +92,9 @@ const isPositive = (schema: JsonSchema.JsonSchema) =>
 function array(schema: JsonSchema.JsonSchema, indent: string) {
   const items = schema.items as JsonSchema.JsonSchema | undefined;
   const prefix = schemas(schema.prefixItems);
-  const rest = items && (isUnion(items) ? `(${type(items, indent)})` : type(items, indent));
+  const rest = items && group(type(items, indent), indent, isUnion(items));
   if (!prefix.length) return `${rest ?? "unknown"}[]`;
-  const elements = prefix.map((item) => type(item, indent));
+  const elements = prefix.map((item) => group(type(item, indent), indent, false));
   return `[${[...elements, ...(rest ? [`...${rest}[]`] : [])].join(", ")}]`;
 }
 
@@ -80,11 +106,11 @@ function object(schema: JsonSchema.JsonSchema, indent: string) {
     const name = /^[A-Za-z_$][\w$]*$/.test(key) ? key : json(key);
     const optional = required.has(key) ? "" : "?";
     const fallback = "default" in value ? ` = ${json(value.default)}` : "";
-    return `${comment(value, inner)}${inner}${name}${optional}: ${type(value, inner)}${fallback}`;
+    return `${comment(value, inner)}${inner}${name}${optional}:${follow(type(value, inner))}${fallback}`;
   });
   const extra = schema.additionalProperties;
   if (typeof extra === "object" && extra !== null) {
-    lines.push(`${inner}[key: string]: ${type(extra as JsonSchema.JsonSchema, inner)}`);
+    lines.push(`${inner}[key: string]:${follow(type(extra as JsonSchema.JsonSchema, inner))}`);
   } else if (extra !== false && !properties.length) {
     lines.push(`${inner}[key: string]: unknown`);
   }
