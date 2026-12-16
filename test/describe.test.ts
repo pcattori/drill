@@ -11,7 +11,7 @@ const describeFixture = (name: string) =>
   Effect.runPromise(describeDrill(fixture(name)).pipe(Effect.provide(NodeServices.layer)));
 
 describe("describe", () => {
-  test.fails("renders input as compact types", async () => {
+  test("renders input as compact types", async () => {
     expect(render(await describeFixture("review"))).toMatchInlineSnapshot(`
       "// make-it-so/review
 
@@ -48,7 +48,7 @@ describe("describe", () => {
     `);
   });
 
-  test.fails("returns the full JSON Schema document", async () => {
+  test("returns the full JSON Schema document", async () => {
     const { schema, definitions } = Schema.toJsonSchemaDocument(review.input, {
       onExcessProperty: "error",
     });
@@ -63,7 +63,7 @@ describe("describe", () => {
     });
   });
 
-  test.fails("rejects a default export not made with workflow", async () => {
+  test("rejects a default export not made with workflow", async () => {
     await expect(describeFixture("untyped")).rejects.toThrow(
       `Expected the default export of ${fixture("untyped")} to be made with \`workflow`,
     );

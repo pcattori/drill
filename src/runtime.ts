@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import type { NodeServices } from "@effect/platform-node/NodeServices";
 import { Effect, FileSystem, Schema, SynchronizedRef } from "effect";
 import { Interpreter, settle } from "./core/workflow.ts";
-import type { Description } from "./describe.ts";
+import { describe } from "./describe.ts";
 
 const State = Schema.Struct({
   workflow: Schema.String,
@@ -28,7 +28,7 @@ const save = Effect.fn("drill.save")(function* (run: string, state: typeof State
   yield* fs.rename(`${path}.tmp`, path);
 });
 
-const load = Effect.fn("drill.load")(function* (workflow: string, input: Schema.Json) {
+const importWorkflow = Effect.fn("drill.import")(function* (workflow: string) {
   const { default: drill }: { default: Workflow } = yield* Effect.tryPromise(
     () => import(pathToFileURL(workflow).href),
   );
@@ -41,14 +41,21 @@ const load = Effect.fn("drill.load")(function* (workflow: string, input: Schema.
       `Expected the default export of ${workflow} to be made with \`workflow({ name, input, run })\` from @drill/core`,
     );
   }
+  return drill;
+});
+
+const load = Effect.fn("drill.load")(function* (workflow: string, input: Schema.Json) {
+  const drill = yield* importWorkflow(workflow);
   const decoded = yield* Schema.decodeUnknownEffect(Schema.toCodecJson(drill.input), {
     onExcessProperty: "error",
   })(input).pipe(Effect.mapError((error) => `Invalid input for ${workflow}\n${error.message}`));
   return () => drill(decoded);
 });
 
-export const describeDrill = (_workflow: string): Effect.Effect<Description, string> =>
-  Effect.die(new Error("Not implemented"));
+export const describeDrill = Effect.fn("drill.describe")(function* (workflow: string) {
+  const drill = yield* importWorkflow(resolve(workflow));
+  return describe(drill.workflowName, drill.input);
+});
 
 export const runDrill = Effect.fn("drill.run")(function* (
   workflow: string,

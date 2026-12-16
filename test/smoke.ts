@@ -23,6 +23,9 @@ try {
   copyFileSync("examples/title.ts", join(cwd, "title.ts"));
   execFileSync("pnpm", ["add", "-D", resolve(tarball)], { cwd, stdio: "inherit" });
 
+  const description = drill(["describe", "title.ts", "--json"]);
+  assert.deepEqual(description, { name: "title", input: { type: "string", $defs: {} } });
+
   const waiting = drill(["run", "title.ts", JSON.stringify("Invitations can expire")]);
   assert.equal(waiting.status, "waiting");
   assert.equal(waiting.requests[0].key, "title");

@@ -51,6 +51,29 @@ runtime. For editor types, install the packages you import alongside Drill
 (`pnpm add -D effect@4.2.1` for this example). Use Node-compatible TypeScript
 and explicit extensions for relative imports. Only run trusted scripts and journals.
 
+## Describe a drill
+
+`drill describe` prints a workflow's name and the input it accepts, without
+starting a run:
+
+```sh
+pnpm exec drill describe scripts/title.ts
+```
+
+```ts
+// title
+
+type Input = string;
+```
+
+Input is shown as TypeScript-like types, with each `description` as a comment
+and each `default` after `=`. A schema with an `identifier` annotation becomes
+its own named type. Most validation detail, such as patterns and length limits,
+is left out, but `drill run` still validates against the full schema.
+
+Add `--json` for the full JSON Schema instead:
+`{ "name": ..., "input": { ...schema, "$defs": ... } }`.
+
 ## Run and resume
 
 ```sh
