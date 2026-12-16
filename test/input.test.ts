@@ -66,7 +66,7 @@ describe("input validation", () => {
     });
   });
 
-  test.fails.each([
+  test.each([
     ["invalid", "greet", { name: 1 }],
     ["missing", "greet", {}],
     ["extra", "greet", { name: "Ada", extra: true }],
@@ -77,7 +77,7 @@ describe("input validation", () => {
     expect(readdirSync(root)).toEqual([]);
   });
 
-  test.fails("resume rejects input that no longer matches", async () => {
+  test("resume rejects input that no longer matches", async () => {
     const { run: path } = await run("greet", { name: "Ada" });
     const statePath = join(path, "state.json");
     const state = JSON.parse(readFileSync(statePath, "utf8"));
