@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
@@ -6,7 +6,7 @@ import { Effect, Schema } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, test } from "vite-plus/test";
 import type { Interpreter } from "../src/core/workflow.ts";
-import { runDrill } from "../src/runtime.ts";
+import { resume, runDrill } from "../src/runtime.ts";
 import greet from "./fixtures/greet.ts";
 import phases from "./fixtures/phases.ts";
 
@@ -19,6 +19,8 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const run = (name: string, input: Schema.Json) =>
   Effect.runPromise(runDrill(fixture(name), input, root).pipe(Effect.provide(NodeServices.layer)));
+const resumeRun = (path: string) =>
+  Effect.runPromise(resume(path, {}).pipe(Effect.provide(NodeServices.layer)));
 
 describe("workflow", () => {
   test("types input from the schema", () => {
@@ -62,6 +64,25 @@ describe("input validation", () => {
         critique: false,
       },
     });
+  });
+
+  test.fails.each([
+    ["invalid", "greet", { name: 1 }],
+    ["missing", "greet", {}],
+    ["extra", "greet", { name: "Ada", extra: true }],
+    ["nested extra", "phases", { brief: "Ship it", revision: { maxRounds: 2, extra: true } }],
+    ["failing check", "phases", { brief: "Ship it", critique: { maxRounds: 0 } }],
+  ])("run rejects %s input before creating a run", async (_, name, input) => {
+    await expect(run(name, input)).rejects.toThrow(`Invalid input for ${fixture(name)}`);
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  test.fails("resume rejects input that no longer matches", async () => {
+    const { run: path } = await run("greet", { name: "Ada" });
+    const statePath = join(path, "state.json");
+    const state = JSON.parse(readFileSync(statePath, "utf8"));
+    writeFileSync(statePath, JSON.stringify({ ...state, input: { name: "Ada", extra: true } }));
+    await expect(resumeRun(path)).rejects.toThrow(`Invalid input for ${fixture("greet")}`);
   });
 
   test("a workflow without a schema receives raw input", async () => {
