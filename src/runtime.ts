@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import type { NodeServices } from "@effect/platform-node/NodeServices";
 import { Effect, FileSystem, Schema, SynchronizedRef } from "effect";
 import { Interpreter, settle } from "./core/workflow.ts";
+import type { Description } from "./describe.ts";
 
 const State = Schema.Struct({
   workflow: Schema.String,
@@ -45,6 +46,9 @@ const load = Effect.fn("drill.load")(function* (workflow: string, input: Schema.
   })(input).pipe(Effect.mapError((error) => `Invalid input for ${workflow}\n${error.message}`));
   return () => drill(decoded);
 });
+
+export const describeDrill = (_workflow: string): Effect.Effect<Description, string> =>
+  Effect.die(new Error("Not implemented"));
 
 export const runDrill = Effect.fn("drill.run")(function* (
   workflow: string,
