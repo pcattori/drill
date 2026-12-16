@@ -140,6 +140,40 @@ describe("describe", () => {
     `);
   });
 
+  test("parenthesizes described unions nested in other unions", () => {
+    const Inner = Schema.Union([
+      Schema.String.annotate({ description: "A name." }),
+      Schema.Boolean,
+    ]);
+    const input = Schema.Struct({
+      described: Schema.Union([
+        Inner.annotate({ description: "A name or a flag." }),
+        Schema.Literal("x").annotate({ description: "The letter x." }),
+      ]),
+      plain: Schema.Union([Inner, Schema.Literal("x")]),
+    });
+    expect(render(describeInput("deep", input))).toMatchInlineSnapshot(`
+      "// deep
+
+      type Input = {
+        described:
+          // A name or a flag.
+          | (
+              // A name.
+              | string
+              | boolean
+            )
+          // The letter x.
+          | "x"
+        plain:
+          // A name.
+          | string
+          | boolean
+          | "x"
+      }"
+    `);
+  });
+
   test("gives undescribed members their own lines in a described union", () => {
     const input = Schema.Union([
       Schema.Literal("none"),

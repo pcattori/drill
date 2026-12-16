@@ -44,7 +44,7 @@ function described(members: JsonSchema.JsonSchema[], indent: string) {
   return members
     .map((member) => {
       const note = hasDescription(member) ? comment(member, inner) : "";
-      return `\n${note}${inner}| ${type(member, `${inner}  `)}`;
+      return `\n${note}${inner}| ${group(type(member, `${inner}  `), `${inner}  `, false)}`;
     })
     .join("");
 }
@@ -55,7 +55,7 @@ const hasDescription = (schema: JsonSchema.JsonSchema) =>
 // A described union starts on the next line; any other type follows a space.
 const follow = (text: string) => (text.startsWith("\n") ? text : ` ${text}`);
 
-// Parenthesizes a type inside an array or tuple, closing a described union on its own line.
+// Parenthesizes a type inside an array, tuple, or union, closing a described union on its own line.
 const group = (text: string, indent: string, union: boolean) => {
   if (text.startsWith("\n")) return `(${text}\n${indent})`;
   return union ? `(${text})` : text;
@@ -72,7 +72,8 @@ function type(schema: JsonSchema.JsonSchema, indent: string): string {
   if (schema.enum !== undefined) return union(list(schema.enum).map(json));
   const members = schemas(schema.anyOf ?? schema.oneOf);
   if (members.some(hasDescription)) return described(members, indent);
-  if (members.length) return union(members.map((member) => type(member, indent)));
+  if (members.length)
+    return union(members.map((member) => group(type(member, indent), indent, false)));
   const types = list([schema.type ?? []].flat()) as string[];
   if (!types.length) return schema.properties === undefined ? "unknown" : object(schema, indent);
   return union(
