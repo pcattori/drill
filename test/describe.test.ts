@@ -2,13 +2,25 @@ import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Effect, Schema } from "effect";
 import { describe, expect, test } from "vite-plus/test";
-import { render } from "../src/describe.ts";
+import { describe as describeInput, render } from "../src/describe.ts";
 import { describeDrill } from "../src/runtime.ts";
 import review from "./fixtures/review.ts";
 
 const fixture = (name: string) => join(import.meta.dirname, "fixtures", `${name}.ts`);
 const describeFixture = (name: string) =>
   Effect.runPromise(describeDrill(fixture(name)).pipe(Effect.provide(NodeServices.layer)));
+
+const Snapshot = Schema.Struct({
+  head: Schema.String,
+  feedback: Schema.Array(
+    Schema.Struct({
+      reviewer: Schema.String,
+      url: Schema.String,
+      claim: Schema.String,
+      context: Schema.optionalKey(Schema.Boolean),
+    }),
+  ),
+});
 
 describe("describe", () => {
   test("renders input as compact types", async () => {
@@ -44,6 +56,131 @@ describe("describe", () => {
         model: string
         // Reasoning effort for this reviewer.
         effort?: string = "high"
+      }"
+    `);
+  });
+
+  test("renders described union members on their own lines", () => {
+    const input = Schema.Union([
+      Schema.Trimmed.check(Schema.isNonEmpty()).annotate({
+        description:
+          "Canonical HTTPS PR URL. Drill collects the feedback and rechecks the head at the end.",
+      }),
+      Snapshot.annotate({
+        description:
+          "Frozen feedback snapshot, as printed by collect.ts. Skips all host reads, including the head check.",
+      }),
+    ]);
+    expect(render(describeInput("triage", input))).toMatchInlineSnapshot(`
+      "// triage
+
+      type Input =
+        // Canonical HTTPS PR URL. Drill collects the feedback and rechecks the head at the end.
+        | string
+        // Frozen feedback snapshot, as printed by collect.ts. Skips all host reads, including the head check.
+        | {
+            head: string
+            feedback: {
+              reviewer: string
+              url: string
+              claim: string
+              context?: boolean
+            }[]
+          }"
+    `);
+  });
+
+  test("renders described members of nested unions", () => {
+    const Source = Schema.Struct({ url: Schema.String }).annotate({
+      identifier: "Source",
+      description: "A source to read.",
+    });
+    const Choice = Schema.Union([
+      Schema.Literal("all").annotate({ description: "Every item.\nIncludes archived ones." }),
+      Source,
+    ]);
+    const input = Schema.Struct({
+      choice: Choice.annotate({ description: "What to read." }),
+      choices: Schema.Array(Choice),
+      settings: Schema.Struct({
+        only: Schema.optionalKey(Choice),
+      }).annotate({ identifier: "Settings" }),
+    });
+    expect(render(describeInput("nested", input))).toMatchInlineSnapshot(`
+      "// nested
+
+      type Input = {
+        // What to read.
+        choice:
+          // Every item.
+          // Includes archived ones.
+          | "all"
+          | Source
+        choices: (
+          // Every item.
+          // Includes archived ones.
+          | "all"
+          | Source
+        )[]
+        settings: Settings
+      }
+
+      // A source to read.
+      type Source = {
+        url: string
+      }
+
+      type Settings = {
+        only?:
+          // Every item.
+          // Includes archived ones.
+          | "all"
+          | Source
+      }"
+    `);
+  });
+
+  test("gives undescribed members their own lines in a described union", () => {
+    const input = Schema.Union([
+      Schema.Literal("none"),
+      Schema.Boolean.annotate({ description: "Whether to read everything." }),
+      Snapshot,
+    ]);
+    expect(render(describeInput("mixed", input))).toMatchInlineSnapshot(`
+      "// mixed
+
+      type Input =
+        | "none"
+        // Whether to read everything.
+        | boolean
+        | {
+            head: string
+            feedback: {
+              reviewer: string
+              url: string
+              claim: string
+              context?: boolean
+            }[]
+          }"
+    `);
+  });
+
+  test("keeps undescribed unions on one line", () => {
+    const input = Schema.Union([Schema.Literal("none"), Schema.Boolean, Snapshot]).annotate({
+      description: "What to read.",
+    });
+    expect(render(describeInput("plain", input))).toMatchInlineSnapshot(`
+      "// plain
+
+      // What to read.
+      type Input = "none" | boolean | {
+        head: string
+        feedback: {
+          reviewer: string
+          url: string
+          claim: string
+          context?: boolean
+        }[]
       }"
     `);
   });
