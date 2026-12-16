@@ -1,1 +1,1 @@
-export { all, ask, scope, step } from "./workflow.ts";
+export { all, ask, scope, step, workflow } from "./workflow.ts";

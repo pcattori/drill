@@ -134,3 +134,18 @@ export const ask = Effect.fn("drill.ask")(function* <
     },
   ]);
 });
+
+export function workflow<
+  Input extends Schema.Decoder<unknown>,
+  Output,
+  Yielded extends Effect.Effect<unknown, unknown, unknown>,
+>(options: {
+  name: string;
+  input: Input;
+  run: (input: Input["Type"]) => Generator<Yielded, Output, never>;
+}) {
+  return Object.assign(Effect.fn(options.name)(options.run), {
+    workflowName: options.name,
+    input: options.input,
+  });
+}

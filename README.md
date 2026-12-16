@@ -18,22 +18,32 @@ preview. Drill isn't published to the npm registry yet.
 ## Write a drill
 
 Put a `.ts` file next to a skill, for example in `scripts/title.ts`. Its default
-export is a function from JSON input to an Effect. Input defaults to `{}`.
-Decode it explicitly in the function; the runner doesn't discover schemas.
+export is a workflow: a name, an input schema, and a generator that runs it.
 
 ```ts
-import { Effect, Schema } from "effect";
-import { ask } from "@drill/core";
+import { Schema } from "effect";
+import { ask, workflow } from "@drill/core";
 
-export default Effect.fn("title")(function* (input: unknown) {
-  const summary = yield* Schema.decodeUnknownEffect(Schema.String)(input);
-  return yield* ask({
-    key: "title",
-    prompt: `Write a concise PR title for this change: ${summary}`,
-    schema: Schema.String,
-  });
+export default workflow({
+  name: "title",
+  input: Schema.String,
+  *run(summary) {
+    return yield* ask({
+      key: "title",
+      prompt: `Write a concise PR title for this change: ${summary}`,
+      schema: Schema.String,
+    });
+  },
 });
 ```
+
+- **Typed input:** `run` receives the schema's decoded type, and so do callers
+  that import the workflow.
+- **Plain functions:** any default export from JSON input to an Effect, such as
+  `Effect.fn("title")(function* (input: unknown) { ... })`, still works. Drill
+  passes its input through unvalidated.
+
+Input defaults to `{}` when `drill run` gets none.
 
 The CLI supplies `@drill/core`, `effect` v4 and `@effect/platform-node` at
 runtime. For editor types, install the packages you import alongside Drill
