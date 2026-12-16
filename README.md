@@ -68,7 +68,7 @@ give the question its own key, `draft/title`.
   evidence before recording a new answer.
 - **`step`** saves the JSON result of a lazy Effect for later replays.
 - **`scope`** prefixes the keys of a computation. Use stable, unique keys.
-- **`batch`** runs independent branches concurrently and collects their
+- **`all`** runs independent branches concurrently and collects their
   questions together. Use it instead of `Effect.all` when branches can pause.
 
 Each invocation starts the function from the top. Drill checkpoints accepted

@@ -49,7 +49,7 @@ export function settle<Value, Failure, Requirements>(
   });
 }
 
-export function batch<
+export function all<
   const Branches extends Record<string, Effect.Effect<unknown, unknown, unknown>>,
 >(branches: Branches) {
   type Branch = Branches[keyof Branches];
