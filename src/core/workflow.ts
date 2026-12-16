@@ -61,9 +61,13 @@ export function all<
   type Values = { [Key in keyof Branches]: Effect.Success<Branches[Key]> };
   return Effect.gen(function* () {
     const keys = Object.keys(branches);
-    const outcomes = yield* Effect.forEach(keys, (key) => settle(branches[key] as Operation), {
-      concurrency: "unbounded",
-    });
+    const outcomes = yield* Effect.forEach(
+      keys,
+      (key) => settle((branches[key] as Operation).pipe(scope(key))),
+      {
+        concurrency: "unbounded",
+      },
+    );
     const requests = outcomes.flatMap((outcome) =>
       outcome.status === "waiting" ? outcome.requests : [],
     );

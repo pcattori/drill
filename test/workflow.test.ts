@@ -22,7 +22,7 @@ function interpret<Value, Failure>(
 
 const question = (key: string) => ask({ key, prompt: key, schema: Schema.String });
 
-test.fails("branch keys prefix journal keys, including in a nested all", async () => {
+test("branch keys prefix journal keys, including in a nested all", async () => {
   const exit = await interpret(
     all({
       general: all({

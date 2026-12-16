@@ -55,13 +55,13 @@ export default Effect.fn("ship")(function* (input: unknown) {
   const { repo = ".", base = "main", test } = yield* Schema.decodeUnknownEffect(Input)(input);
   const readDiff = git(repo, "diff", base, "--");
   const diff = yield* step("diff", readDiff);
-  const { title, findings } = yield* all({
-    title: ask({
+  const { draft: title, "review-0": findings } = yield* all({
+    draft: ask({
       key: "title",
       prompt: `Write a PR title of 8 words or fewer.\n\n${diff}`,
       schema: Title,
     }).pipe(Effect.map((answer) => answer.title)),
-    findings: review(diff).pipe(scope("review-0")),
+    "review-0": review(diff),
   });
 
   let current = findings;

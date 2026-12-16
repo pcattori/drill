@@ -28,20 +28,20 @@ const demo = Effect.gen(function* () {
   assert(first.status === "waiting");
   assert.deepEqual(
     first.requests.map((request) => request.key),
-    ["title", "review-0/findings"],
+    ["draft/title", "review-0/findings"],
   );
   const { run } = first;
   const partial = yield* resume(run, {
-    title: 42,
+    "draft/title": 42,
     "review-0/findings": { findings: [{ severity: "blocking", summary: "Typo in greeting" }] },
   });
   assert(partial.status === "waiting");
   assert.deepEqual(
     partial.requests.map((request) => request.key),
-    ["title"],
+    ["draft/title"],
   );
   yield* Console.log("Review saved; title rejected:", partial.rejected[0].problems);
-  const next = yield* resume(run, { title: { title: "Greet the world" } });
+  const next = yield* resume(run, { "draft/title": { title: "Greet the world" } });
   assert(next.status === "waiting" && next.requests[0].key === "fix-1");
 
   const attempts = [

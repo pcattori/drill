@@ -69,7 +69,20 @@ give the question its own key, `draft/title`.
 - **`step`** saves the JSON result of a lazy Effect for later replays.
 - **`scope`** prefixes the keys of a computation. Use stable, unique keys.
 - **`all`** runs independent branches concurrently and collects their
-  questions together. Use it instead of `Effect.all` when branches can pause.
+  questions together. Use it instead of `Effect.all` when branches can pause,
+  because `Effect.all` drops every question after the first.
+
+`all` is Drill's counterpart of `Effect.all`, with these differences:
+
+- **Always concurrent:** `Effect.all` is sequential by default.
+- **Struct only:** it takes an object of branches and no options.
+- **Scoped branches:** each branch runs under its key, so
+  `all({ draft: title(summary) })` asks `draft/title`. Don't repeat the branch
+  key in the keys inside it.
+- **Errors fail fast:** a real error fails the call and interrupts the other
+  branches, like `Effect.all`.
+- **Pauses wait:** a pause isn't an error. `all` waits for every branch to
+  finish or pause, then returns all their questions together.
 
 Each invocation starts the function from the top. Drill checkpoints accepted
 answers and completed steps under `.drill/` in the working directory. Use one
