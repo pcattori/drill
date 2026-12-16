@@ -90,4 +90,11 @@ describe("input validation", () => {
     const outcome = await run("untyped", input);
     expect(outcome).toMatchObject({ status: "done", result: input });
   });
+
+  test.fails("run rejects a default export not made with workflow", async () => {
+    await expect(run("untyped", {})).rejects.toThrow(
+      `Expected the default export of ${fixture("untyped")} to be made with \`workflow`,
+    );
+    expect(readdirSync(root)).toEqual([]);
+  });
 });
