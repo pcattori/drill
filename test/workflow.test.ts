@@ -50,3 +50,32 @@ test("branch keys prefix journal keys, including in a nested all", async () => {
     }),
   );
 });
+
+test("collects pauses from every branch together", async () => {
+  const exit = await interpret(
+    all({
+      title: question("draft"),
+      reviews: all({ one: question("review"), two: question("review") }),
+      done: step("diff", Effect.succeed("d")),
+    }),
+  );
+  if (!Exit.isSuccess(exit) || exit.value.outcome.status !== "waiting")
+    expect.fail("expected the workflow to wait");
+  expect(exit.value.outcome.requests.map((request) => request.key)).toEqual([
+    "title/draft",
+    "reviews/one/review",
+    "reviews/two/review",
+  ]);
+  expect(exit.value.values).toEqual({ "done/diff": "d" });
+});
+
+test("a real error in one branch fails the whole call", async () => {
+  const exit = await interpret(
+    all({
+      waiting: question("draft"),
+      broken: Effect.fail("boom"),
+      slow: Effect.never,
+    }),
+  );
+  expect(exit).toEqual(Exit.fail("boom"));
+});
