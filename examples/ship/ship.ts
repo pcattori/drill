@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { all, ask, scope, step } from "@drill/core";
+import { all, ask, scope, step, workflow } from "@drill/core";
 import { git } from "./git.ts";
 
 const Input = Schema.Struct({
@@ -51,44 +51,47 @@ const checkFix = (cwd: string, before: string, test?: string) =>
     return problems;
   });
 
-export default Effect.fn("ship")(function* (input: unknown) {
-  const { repo = ".", base = "main", test } = yield* Schema.decodeUnknownEffect(Input)(input);
-  const readDiff = git(repo, "diff", base, "--");
-  const diff = yield* step("diff", readDiff);
-  const { draft: title, "review-0": findings } = yield* all({
-    draft: ask({
-      key: "title",
-      prompt: `Write a PR title of 8 words or fewer.\n\n${diff}`,
-      schema: Title,
-    }).pipe(Effect.map((answer) => answer.title)),
-    "review-0": review(diff),
-  });
-
-  let current = findings;
-  for (let round = 1; ; round++) {
-    const blocking = current
-      .filter((item) => item.severity === "blocking")
-      .map((item) => item.summary);
-    if (!blocking.length) break;
-    if (round > 3) return { status: "gave-up", blocking };
-    const head = yield* step(`head-${round}`, git(repo, "rev-parse", "HEAD"));
-    yield* ask({
-      key: `fix-${round}`,
-      prompt: `Fix, commit, and report the SHA:\n- ${blocking.join("\n- ")}`,
-      schema: Fixed,
-      verify: checkFix(repo, head.trim(), test),
+export default workflow({
+  name: "ship",
+  input: Input,
+  *run({ repo = ".", base = "main", test }) {
+    const readDiff = git(repo, "diff", base, "--");
+    const diff = yield* step("diff", readDiff);
+    const { draft: title, "review-0": findings } = yield* all({
+      draft: ask({
+        key: "title",
+        prompt: `Write a PR title of 8 words or fewer.\n\n${diff}`,
+        schema: Title,
+      }).pipe(Effect.map((answer) => answer.title)),
+      "review-0": review(diff),
     });
-    const updated = yield* step(`diff-${round}`, readDiff);
-    current = yield* review(updated).pipe(scope(`review-${round}`));
-  }
 
-  const confirmed = yield* ask({
-    key: "confirm",
-    prompt: `Open a PR titled “${title}”?`,
-    schema: Schema.Boolean,
-    to: "human",
-  });
-  if (!confirmed) return { status: "cancelled" };
-  const url = yield* step("open-pr", Effect.succeed("https://example.invalid/pr/1"));
-  return { status: "opened", title, url };
+    let current = findings;
+    for (let round = 1; ; round++) {
+      const blocking = current
+        .filter((item) => item.severity === "blocking")
+        .map((item) => item.summary);
+      if (!blocking.length) break;
+      if (round > 3) return { status: "gave-up", blocking };
+      const head = yield* step(`head-${round}`, git(repo, "rev-parse", "HEAD"));
+      yield* ask({
+        key: `fix-${round}`,
+        prompt: `Fix, commit, and report the SHA:\n- ${blocking.join("\n- ")}`,
+        schema: Fixed,
+        verify: checkFix(repo, head.trim(), test),
+      });
+      const updated = yield* step(`diff-${round}`, readDiff);
+      current = yield* review(updated).pipe(scope(`review-${round}`));
+    }
+
+    const confirmed = yield* ask({
+      key: "confirm",
+      prompt: `Open a PR titled “${title}”?`,
+      schema: Schema.Boolean,
+      to: "human",
+    });
+    if (!confirmed) return { status: "cancelled" };
+    const url = yield* step("open-pr", Effect.succeed("https://example.invalid/pr/1"));
+    return { status: "opened", title, url };
+  },
 });
