@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { ask, batch, scope, step } from "@drill/core";
+import { all, ask, scope, step } from "@drill/core";
 import { git } from "./git.ts";
 
 const Input = Schema.Struct({
@@ -55,13 +55,13 @@ export default Effect.fn("ship")(function* (input: unknown) {
   const { repo = ".", base = "main", test } = yield* Schema.decodeUnknownEffect(Input)(input);
   const readDiff = git(repo, "diff", base, "--");
   const diff = yield* step("diff", readDiff);
-  const { title, findings } = yield* batch({
-    title: ask({
+  const { draft: title, "review-0": findings } = yield* all({
+    draft: ask({
       key: "title",
       prompt: `Write a PR title of 8 words or fewer.\n\n${diff}`,
       schema: Title,
     }).pipe(Effect.map((answer) => answer.title)),
-    findings: review(diff).pipe(scope("review-0")),
+    "review-0": review(diff),
   });
 
   let current = findings;

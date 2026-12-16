@@ -68,8 +68,21 @@ give the question its own key, `draft/title`.
   evidence before recording a new answer.
 - **`step`** saves the JSON result of a lazy Effect for later replays.
 - **`scope`** prefixes the keys of a computation. Use stable, unique keys.
-- **`batch`** runs independent branches concurrently and collects their
-  questions together. Use it instead of `Effect.all` when branches can pause.
+- **`all`** runs independent branches concurrently and collects their
+  questions together. Use it instead of `Effect.all` when branches can pause,
+  because `Effect.all` drops every question after the first.
+
+`all` is Drill's counterpart of `Effect.all`, with these differences:
+
+- **Always concurrent:** `Effect.all` is sequential by default.
+- **Struct only:** it takes an object of branches and no options.
+- **Scoped branches:** each branch runs under its key, so
+  `all({ draft: title(summary) })` asks `draft/title`. Don't repeat the branch
+  key in the keys inside it.
+- **Errors fail fast:** a real error fails the call and interrupts the other
+  branches, like `Effect.all`.
+- **Pauses wait:** a pause isn't an error. `all` waits for every branch to
+  finish or pause, then returns all their questions together.
 
 Each invocation starts the function from the top. Drill checkpoints accepted
 answers and completed steps under `.drill/` in the working directory. Use one
@@ -83,6 +96,7 @@ From this checkout with Node 26:
 ```sh
 pnpm install --frozen-lockfile
 pnpm exec vp run check
+pnpm exec vp run test
 pnpm exec vp run demo
 pnpm exec vp run build
 pnpm pack --out drill.tgz
@@ -98,8 +112,8 @@ Run `./src/cli.ts run examples/title.ts '"Reject expired invitations"'` to try
 the source without building. Use `pnpm pack` to package Drill: it switches
 `@drill/core` from the TypeScript source to the compiled library in `dist/`.
 
-For each pull request and push to `main`, CI checks the code, runs the demo,
-and tests a clean install on Node.js 22.19, 24 and 26. Once all checks pass,
+For each pull request and push to `main`, CI checks the code, runs the tests
+and the demo, and tests a clean install on Node.js 22.19, 24 and 26. Once all checks pass,
 CI publishes a pkg.pr.new preview with the commit SHA in its version.
 
 ## License
