@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import type { NodeServices } from "@effect/platform-node/NodeServices";
 import { Effect, FileSystem, Schema, SynchronizedRef } from "effect";
 import { Interpreter, settle } from "./core/workflow.ts";
+import { describe } from "./describe.ts";
 
 const State = Schema.Struct({
   workflow: Schema.String,
@@ -14,7 +15,8 @@ const StateJson = Schema.fromJsonString(State);
 type Workflow = ((
   input: unknown,
 ) => Effect.Effect<unknown, unknown, Interpreter | NodeServices>) & {
-  input?: Schema.Decoder<unknown>;
+  workflowName: string;
+  input: Schema.Decoder<unknown>;
 };
 type Rejection = { key: string; problems: readonly string[] };
 
@@ -26,18 +28,33 @@ const save = Effect.fn("drill.save")(function* (run: string, state: typeof State
   yield* fs.rename(`${path}.tmp`, path);
 });
 
-const load = Effect.fn("drill.load")(function* (workflow: string, input: Schema.Json) {
+const importWorkflow = Effect.fn("drill.import")(function* (workflow: string) {
   const { default: drill }: { default: Workflow } = yield* Effect.tryPromise(
     () => import(pathToFileURL(workflow).href),
   );
-  if (typeof drill !== "function") {
-    return yield* Effect.fail(`Expected a default export returning an Effect in ${workflow}`);
+  if (
+    typeof drill !== "function" ||
+    typeof drill.workflowName !== "string" ||
+    !Schema.isSchema(drill.input)
+  ) {
+    return yield* Effect.fail(
+      `Expected the default export of ${workflow} to be made with \`workflow({ name, input, run })\` from @drill/core`,
+    );
   }
-  if (!Schema.isSchema(drill.input)) return () => drill(input);
+  return drill;
+});
+
+const load = Effect.fn("drill.load")(function* (workflow: string, input: Schema.Json) {
+  const drill = yield* importWorkflow(workflow);
   const decoded = yield* Schema.decodeUnknownEffect(Schema.toCodecJson(drill.input), {
     onExcessProperty: "error",
   })(input).pipe(Effect.mapError((error) => `Invalid input for ${workflow}\n${error.message}`));
   return () => drill(decoded);
+});
+
+export const describeDrill = Effect.fn("drill.describe")(function* (workflow: string) {
+  const drill = yield* importWorkflow(resolve(workflow));
+  return describe(drill.workflowName, drill.input);
 });
 
 export const runDrill = Effect.fn("drill.run")(function* (
@@ -87,13 +104,7 @@ export const resume = Effect.fn("drill.resume")(function* (
       }),
   });
 
-  const program = start();
-  if (!Effect.isEffect(program)) {
-    return yield* Effect.fail(
-      `Expected the default export of ${state.workflow} to return an Effect`,
-    );
-  }
-  const outcome = yield* settle(program).pipe(Effect.provideService(Interpreter, interpreter));
+  const outcome = yield* settle(start()).pipe(Effect.provideService(Interpreter, interpreter));
   yield* save(run, {
     ...state,
     values: yield* SynchronizedRef.get(values),
